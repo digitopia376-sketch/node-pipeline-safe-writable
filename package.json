@@ -1,0 +1,10 @@
+{
+  "name": "node-pipeline-safe-writable",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Safe Writable for stream.pipeline",
+  "scripts": {
+    "test": "node test.mjs"
+  }
+}
