@@ -1,5 +1,7 @@
 # node-pipeline-safe-writable
 
+[![npm](https://img.shields.io/npm/v/node-pipeline-safe-writable.svg)](https://www.npmjs.com/package/node-pipeline-safe-writable)
+
 A `Writable` whose `end()` is idempotent: a repeated or concurrent `end()` never
 throws and never re-runs finalisation.
 
