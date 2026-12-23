@@ -1,10 +1,31 @@
 {
   "name": "node-pipeline-safe-writable",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "description": "Writable stream whose end() is idempotent: a repeated or concurrent end() never throws and never re-runs finalisation.",
   "type": "module",
-  "private": true,
-  "description": "Safe Writable for stream.pipeline",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "index.mjs"
+  ],
   "scripts": {
-    "test": "node test.mjs"
+    "test": "node --test"
+  },
+  "keywords": [
+    "stream",
+    "writable",
+    "pipeline",
+    "nodejs",
+    "idempotent"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/digitopia376-sketch/node-pipeline-safe-writable.git"
   }
 }

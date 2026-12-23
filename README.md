@@ -1,44 +1,74 @@
-# Safe Writable for stream.pipeline
+# node-pipeline-safe-writable
 
-Tested Node.js utility — verified before publication (syntax check + executed test).
+A `Writable` whose `end()` is idempotent: a repeated or concurrent `end()` never
+throws and never re-runs finalisation.
 
-# end is called twice when using `pipeline`
+## Background
 
-Issue d'origine : https://github.com/nodejs/node/issues/42866
+[nodejs/node#42866](https://github.com/nodejs/node/issues/42866) reported that
+`stream/promises` `pipeline()` called `end()` twice on a `Writable` that overrides
+it. That issue is **closed as completed** (January 2023): current Node releases call
+`end()` once, and this repository asserts that in its first test rather than
+assuming it.
 
-## Résumé
-Fix double end() calls in custom Writable streams when used with stream/promises pipeline by correctly overriding Writable.prototype.end or avoiding manual end calling conflicts.
+What this package still provides is the defensive side of that story: a base class
+that keeps the guarantee whatever the caller does — a second `end()`, a `pipeline`
+retry, or a subclass that wraps `end()` itself.
 
-## Explication
-Root cause: In Node.js stream pipeline implementations, the pipeline helper coordinates stream finishing and may invoke `end()` on the destination writable stream while the underlying stream machinery also triggers `_final()` or calls `end()` internally, especially if a custom Writable overrides `end()` incorrectly or duplicates state transitions. When using `pipeline`, Node.js internally finalizes the writable stream. If a custom Writable overrides `end()` and invokes completion logic inside both `end()` and `_final()`, or if the native pipeline logic calls `end()` on a stream that already handles it, it gets called twice. To prevent this, custom streams should implement `_final(callback)` for cleanup/finalization tasks instead of overriding the public `end()` method directly, allowing Node's base Writable class to manage the lifecycle correctly.
+## Usage
 
-Usage: Extend `Writable` and implement `_final` rather than overriding `end()`. If overriding `end` is strictly necessary, ensure it delegates to `super.end()` safely without duplicating internal call counters or triggering side-effects twice.
+```js
+import { SafeWritable } from "node-pipeline-safe-writable";
 
-## Utilisation
+class Collector extends SafeWritable {
+  constructor() {
+    super();
+    this.chunks = [];
+  }
+
+  _write(chunk, _encoding, callback) {
+    this.chunks.push(chunk);
+    callback();
+  }
+
+  // Runs exactly once, from _final. May be async: a returned promise is awaited.
+  async _onFinalize() {
+    await flushToDisk(this.chunks);
+  }
+}
+```
+
+## API
+
+### `class SafeWritable extends Writable`
+
+| Member | Description |
+| --- | --- |
+| `endCalls` | How many times `end()` was called on this stream. |
+| `finalized` | `true` once `_final` has completed. |
+| `_onFinalize()` | Hook for subclasses. Runs exactly once. A returned promise is awaited; a thrown or rejected error surfaces as a stream error. |
+
+A redundant `end()` acknowledges its callback (if any) on the next tick and does
+nothing else: no `ERR_STREAM_ALREADY_FINISHED`, no second `_final`, no second
+`_onFinalize`.
+
+## Tests
+
 ```bash
-node solution.mjs   # importer les fonctions exportées
-node test.mjs       # exécuter les tests
+npm test   # node --test
 ```
 
-## Tests exécutés avant publication
-```text
-TESTS PASSED
-```
+8 tests: `pipeline` drives `end()` once, a second and third `end()` do not
+re-finalise, callbacks are still acknowledged, async and failing `_onFinalize`,
+write-after-end stays non-throwing, and a subclass wrapping `end()` still sees a
+single call.
 
+CI runs the suite on Node 20, 22 and 24.
 
-**Qualité vérifiée : 10/10** (syntaxe + tests exécutés avant publication)
+## Compatibility
 
----
+Node.js >= 20.
 
-## Verified source
-Original tested gist: https://gist.github.com/digitopia376-sketch/2aae75879c72955a324565484488a098
+## License
 
-## Run the tests
-```bash
-npm test   # or: node test.mjs
-```
-Expected output: `TESTS PASSED`
-
-## Need this adapted to your project?
-I build tested Node.js fixes for clients — first diagnostic free, fixed price before any payment.
-Open a request: https://github.com/digitopia376-sketch/digitopia376-sketch/issues/new?template=client-request.yml
+MIT
